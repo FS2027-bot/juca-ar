@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Juca AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{
+  --bg:#150f0c; --bg2:#2a1b14; --text:#f6efe9; --muted:#a8968a;
+  --accent:#c88a68; --accent-ink:#2a160d; --line:rgba(246,239,233,.18);
+  font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--text)}
+body{overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* Ecrã de entrada */
+.home{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 20px) 24px calc(env(safe-area-inset-bottom,0px) + 20px);
+  background:linear-gradient(180deg,var(--bg2),var(--bg) 70%);max-width:480px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.08em}
+.brand{font-weight:700;letter-spacing:.14em}.brand span{color:var(--accent)}
+.tag{color:var(--muted);text-align:right;font-size:10px;line-height:1.4}
+.hero{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:0}
+.label-frame{align-self:center;width:150px;height:200px;margin-bottom:12px;position:relative;
+  border:1px solid var(--line);border-radius:6px;background:#efe9e2;display:grid;place-items:center}
+.label-frame b{font-size:44px;letter-spacing:-.02em;color:var(--logo,#1f2f5c);background:#e4dccf;padding:2px 10px}
+.label-frame::before,.label-frame::after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--accent)}
+.label-frame::before{top:-6px;left:-6px;border-right:0;border-bottom:0}
+.label-frame::after{bottom:-6px;right:-6px;border-left:0;border-top:0}
+.producer{font-size:11px;color:var(--accent);letter-spacing:.06em}
+h1{font-size:34px;line-height:1.08;letter-spacing:-.025em;font-weight:700}
+.lead{color:var(--muted);font-size:15px;line-height:1.5;max-width:34ch}
+.actions{display:flex;flex-direction:column;gap:14px;align-items:center}
+.cta{width:100%;padding:18px;border-radius:12px;background:var(--accent);color:var(--accent-ink);font-weight:500;font-size:15px}
+.ghost{font-weight:500;font-size:14px;padding:8px}
+.legal{margin-top:14px;text-align:center;font-size:11px;color:var(--muted)}
+
+/* Vista de câmara (AR) */
+.ar-view{position:fixed;inset:0;opacity:0;pointer-events:none;background:#000}
+.ar-view.on{opacity:1;pointer-events:auto}
+.ar-view a-scene{position:absolute;inset:0}
+.hud{position:fixed;inset:0;z-index:20;pointer-events:none;display:none;flex-direction:column;justify-content:space-between;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
+.hud.on{display:flex}
+.hud > *{pointer-events:auto}
+.back{align-self:flex-start;padding:10px 16px;border-radius:999px;background:rgba(21,15,12,.78);font-size:14px}
+.status{align-self:center;padding:10px 16px;border-radius:999px;background:rgba(21,15,12,.78);font-size:14px;text-align:center}
+.card{background:rgba(21,15,12,.92);border:1px solid var(--line);border-radius:14px;padding:16px;display:none}
+.card.on{display:block}
+.card h2{font-size:18px;margin-bottom:4px}
+.card .meta{font-size:12px;color:var(--accent);margin-bottom:8px}
+.card p{font-size:14px;line-height:1.5;color:#e2d6cc}
+
+/* Modo demonstração (sem câmara) */
+.demo{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;gap:18px;overflow:auto;
+  padding:calc(env(safe-area-inset-top,0px) + 70px) 20px 24px;background:radial-gradient(circle at 50% 20%,#3a261c,var(--bg) 70%)}
+.demo.on{display:flex}
+.demo-label{position:relative;width:min(70vw,260px);aspect-ratio:1/1;border-radius:6px;background:#efe9e2;display:grid;place-items:center;overflow:hidden}
+.demo-label b{font-size:64px;letter-spacing:-.02em;color:var(--logo,#1f2f5c);background:#e4dccf;padding:2px 14px}
+.demo-label video,.demo-label .fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s}
+.demo-label .fallback{background:linear-gradient(135deg,#5b3b2a,#c88a68);display:grid;place-items:center;font-size:13px;color:#fff;text-align:center;padding:16px}
+.demo-label.live video,.demo-label.live .fallback{opacity:1}
+.scan{position:absolute;left:0;right:0;height:2px;background:var(--accent);top:0;animation:scan 1.1s ease-in-out 2 alternate}
+.demo-label.live .scan{display:none}
+@keyframes scan{to{top:100%}}
+.demo .card{display:block;width:min(100%,420px);opacity:0;transition:opacity .5s}
+.demo .card.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.scan{animation:none}.demo-label video,.demo-label .fallback,.demo .card{transition:none}}
+/* Leitor de vídeo em ecrã inteiro (abre quando o rótulo é reconhecido) */
+.player{position:fixed;inset:0;z-index:40;background:#000;display:none;flex-direction:column;gap:12px;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 0 calc(env(safe-area-inset-bottom,0px) + 16px)}
+.player.on{display:flex}
+.player video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+.player .back{align-self:flex-start;margin-left:16px}
+.player .card{margin:0 16px}
+</style>
+</head>
+<body>
+
+<main class="home" id="home">
+  <div class="top">
+    <div class="brand">JUCA <span>AR</span></div>
+    <div class="tag">Vinho com<br>história</div>
+  </div>
+  <div class="hero">
+    <div class="label-frame" aria-hidden="true"><b>JUCA</b></div>
+    <div class="producer" id="producer"></div>
+    <h1>O rótulo é só<br>o começo.</h1>
+    <p class="lead">Aproxime a câmara da garrafa e descubra o lugar, a casta e a história por detrás do Juca.</p>
+  </div>
+  <div class="actions">
+    <button class="cta" id="btnCam">Explorar com a câmara</button>
+    <button class="ghost" id="btnDemo">Ver demonstração</button>
+  </div>
+  <p class="legal">Beba com moderação · +18</p>
+</main>
+
+<!-- Câmara + tracking do rótulo (MindAR) -->
+<div class="ar-view" id="arView">
+  <a-scene id="scene"
+    mindar-image="imageTargetSrc: ./assets/rotulo.mind; autoStart: false; uiLoading: no; uiScanning: no; uiError: no; filterMinCF: 0.0005; filterBeta: 0.01"
+    color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights"
+    vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  </a-scene>
+</div>
+
+<div class="hud" id="hud">
+  <button class="back" id="btnBack">Voltar</button>
+  <div class="status" id="status">A abrir a câmara…</div>
+  <div class="card" id="arCard"></div>
+</div>
+
+<!-- Demonstração sem câmara -->
+<section class="demo" id="demo">
+  <button class="back" id="btnBackDemo" style="position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:16px;z-index:5;background:rgba(21,15,12,.78);padding:10px 16px;border-radius:999px">Voltar</button>
+  <div class="demo-label" id="demoLabel">
+    <b>JUCA</b>
+    <video id="demoVid" muted loop playsinline></video>
+    <div class="fallback" id="demoFallback">Aqui aparece o seu vídeo</div>
+    <div class="scan"></div>
+  </div>
+  <div class="card" id="demoCard"></div>
+</section>
+
+<div class="player" id="player">
+  <button class="back" id="btnClosePlayer">Fechar</button>
+  <video id="playerVid" controls playsinline webkit-playsinline></video>
+  <div class="card on" id="playerCard"></div>
+</div>
+
+<script>
+/* ===== Edite aqui os conteúdos =====
+   A ORDEM de "targets" tem de ser igual à ordem das imagens usadas
+   para gerar o ficheiro rotulo.mind (a 1.ª imagem é o índice 0, etc.). */
+const CONFIG = {
+  producer: "Constantino Ramos",
+  /* "ecra"      = ao reconhecer o rótulo abre o vídeo em ecrã inteiro (recomendado: não depende da curvatura da garrafa)
+     "sobreposto" = o vídeo é desenhado sobre o rótulo (efeito AR, mas sensível à curvatura) */
+  playMode: "ecra",
+  targets: [
+    { id: "azul", logo: "#1f2f5c", name: "Juca Loureiro (azul)", video: "./assets/juca-azul.mp4", aspect: 0.84,
+      title: "Juca", meta: "Constantino Ramos · Loureiro",
+      text: "Texto de exemplo: substitua pela história do vinho, o lugar e a casta." },
+    { id: "vermelho", logo: "#c8102e", name: "Juca (vermelho)", video: "./assets/juca-vermelho.mp4", aspect: 1.0,
+      title: "Juca", meta: "Constantino Ramos",
+      text: "Texto de exemplo: substitua pela história desta versão do vinho." }
+  ]
+};
+/* =================================== */
+
+const $ = id => document.getElementById(id);
+const show = (el,on=true) => el.classList.toggle('on',on);
+const cardHTML = t => `<h2>${t.title}</h2><div class="meta">${t.meta}</div><p>${t.text}</p>`;
+
+$('producer').textContent = CONFIG.producer;
+
+const sceneEl = $('scene');
+const vids = [];
+let started = false, current = -1;
+
+const modeScreen = CONFIG.playMode !== 'sobreposto';
+const pv = $('playerVid');
+let playerOpen = false, cooldown = 0;
+
+function openPlayer(t) {
+  playerOpen = true;
+  pv.src = t.video; pv.currentTime = 0;
+  $('playerCard').innerHTML = cardHTML(t);
+  show($('player'), true);
+  pv.play().catch(() => {}); // se o browser bloquear o som, os controlos permitem tocar em play
+}
+function closePlayer() {
+  pv.pause(); show($('player'), false);
+  playerOpen = false; cooldown = Date.now() + 2500; // evita reabrir logo a seguir
+}
+$('btnClosePlayer').addEventListener('click', closePlayer);
+
+CONFIG.targets.forEach((t, i) => {
+  const ent = document.createElement('a-entity');
+  ent.setAttribute('mindar-image-target', 'targetIndex: ' + i);
+  let v = null, plane = null;
+
+  if (!modeScreen) {
+    v = document.createElement('video');
+    v.id = 'vid-' + i; v.src = t.video; v.loop = true; v.preload = 'auto';
+    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    v.style.display = 'none';
+    document.body.appendChild(v); vids.push(v);
+    plane = document.createElement('a-video');
+    plane.setAttribute('src', '#vid-' + i);
+    plane.setAttribute('position', '0 0 0.02');
+    plane.setAttribute('width', '1');
+    plane.setAttribute('height', String(t.aspect));
+    ent.appendChild(plane);
+    v.addEventListener('error', () => plane.setAttribute('visible', false));
+  }
+  sceneEl.appendChild(ent);
+
+  ent.addEventListener('targetFound', () => {
+    current = i;
+    if (modeScreen) { if (!playerOpen && Date.now() > cooldown) openPlayer(t); return; }
+    $('status').style.display = 'none';
+    $('arCard').innerHTML = cardHTML(t); show($('arCard'), true);
+    v.play().catch(() => {});
+  });
+  ent.addEventListener('targetLost', () => {
+    if (modeScreen) { if (current === i) current = -1; return; }
+    v.pause();
+    if (current === i) {
+      current = -1;
+      $('status').style.display = '';
+      $('status').textContent = 'Aponte a câmara ao rótulo';
+      show($('arCard'), false);
+    }
+  });
+});
+
+$('btnCam').addEventListener('click', async () => {
+  show($('arView'), true); show($('hud'), true);
+  $('home').style.display = 'none';
+  $('status').textContent = 'A abrir a câmara…';
+  // O gesto do utilizador desbloqueia o som do vídeo
+  if (modeScreen) {
+    try { pv.src = CONFIG.targets[0].video; await pv.play(); pv.pause(); pv.currentTime = 0; } catch (e) {}
+  } else {
+    await Promise.allSettled(vids.map(v => v.play().then(() => { v.pause(); v.currentTime = 0; })));
+  }
+  try {
+    const sys = sceneEl.systems['mindar-image-system'];
+    await sys.start();
+    started = true;
+    $('status').textContent = 'Aponte a câmara ao rótulo';
+  } catch (e) {
+    $('status').textContent = 'Não foi possível abrir a câmara. Verifique a permissão e se o endereço é HTTPS.';
+  }
+});
+
+$('btnBack').addEventListener('click', () => {
+  if (started) { try { sceneEl.systems['mindar-image-system'].stop(); } catch(e){} started = false; }
+  if (playerOpen) closePlayer(); vids.forEach(v => v.pause()); show($('arView'), false); show($('hud'), false); show($('arCard'), false);
+  $('home').style.display = '';
+});
+
+/* Demonstração: sequência fixa, sem câmara */
+const demo = $('demo'), demoLabel = $('demoLabel'), demoVid = $('demoVid');
+let demoTimer;
+/* Modo QR: ?v=azul ou ?v=vermelho abre direto a história dessa versão, sem câmara */
+const qrTarget = CONFIG.targets.find(t => t.id === new URLSearchParams(location.search).get('v'));
+const demoTarget = qrTarget || CONFIG.targets[0];
+if (qrTarget) {
+  document.documentElement.style.setProperty('--logo', qrTarget.logo);
+  $('btnCam').style.display = 'none';
+  $('btnDemo').textContent = 'Ver a história';
+  $('btnDemo').classList.replace('ghost', 'cta');
+  demoVid.muted = false;
+}
+demoVid.src = demoTarget.video;
+$('demoCard').innerHTML = cardHTML(demoTarget);
+$('btnDemo').addEventListener('click', () => {
+  $('home').style.display = 'none'; show(demo, true);
+  demoLabel.classList.remove('live'); $('demoCard').classList.remove('show');
+  demoVid.addEventListener('error', () => { demoVid.style.display = 'none'; }, {once:true});
+  demoTimer = setTimeout(() => {
+    demoLabel.classList.add('live');
+    demoVid.play().catch(()=>{});
+    $('demoCard').classList.add('show');
+  }, 2300);
+});
+$('btnBackDemo').addEventListener('click', () => {
+  clearTimeout(demoTimer); demoVid.pause(); show(demo, false);
+  $('home').style.display = '';
+});
+</script>
+</body>
+</html>
